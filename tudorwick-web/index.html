@@ -9431,7 +9431,7 @@ function gBoards(y, metric) {
 }
 function gIntro(fromMenu) {
   const saved = gLoadGame(), box = gBox('Welcome to Tudorwick', 'A property investing game in a hidden valley', !fromMenu);
-  box.appendChild(gEl('p', { text: 'You are Melville Holloway, a merchant sailor from Dunbar Harbour. You have just sailed through the Mistgate with Cr\u00a075,000, a small credit line and a lot of ambition. Jayness the Broker will show you around the valley. Build a portfolio and grow your fortune.' }));
+  box.appendChild(gEl('p', { text: 'The year is 1790. Tudorwick was founded in 1570 and has stood for over two hundred years, hidden behind its mists. Today it is home to 6,493 people. You are Melville Holloway, a merchant sailor from Dunbar Harbour. You have just sailed through the Mistgate with Cr\u00a075,000, a small credit line and a lot of ambition. Jayness the Broker will show you around the valley. Build a portfolio and grow your fortune.' }));
   box.appendChild(gEl('ol', null, [
     (window.__ph ? 'Tap a spinning gold ball. Those are for sale. A ball with a double ring is a commercial building. Tap any property to see its price. Pinch to zoom, drag to move, and use More for your ledger, portfolio and map tools.' : 'Click a spinning gold ball. Those are for sale. A ball with a double ring is a commercial building. Hover any property to see its price.'),
     'Make a bid, choose your financing options. Higher bids are accepted more often.',
@@ -9829,10 +9829,12 @@ function gLotExt(i) {
 }
 function gDevDims(i, kind) {
   const P = DEVP[kind]; if (!P) return { ok: false, why: 'Not available' }; if (!!P.com !== !!HM[i].com) return { ok: false, why: 'Not for this kind of land' }; if (P.com) return P.wfOnly && !HM[i].wf ? { ok: false, why: 'Waterfront only' } : P.joined && !(S.merge && S.merge[i] && S.merge[i].length) ? { ok: false, why: 'Needs a joined town site' } : { ok: true, w: 0, d: 0, uc: 0, vc: 0 }; const e = gLotExt(i), aw = e.u1 - e.u0 - 5, ad = e.v1 - e.v0 - 9;
-  if (P.narrowOnly) { const fw = e.u1 - e.u0, ok = gLotNarrow(i) && ad >= 11, w = Math.min(fw - 3, P.maxW), d = Math.min(ad, P.maxD); return { ok, w, d, uc: (e.u0 + e.u1) / 2, vc: e.v1 - 5 - d / 2, why: ok ? '' : 'Only for narrow lots' }; }
-  if (gLotNarrow(i)) return { ok: false, why: 'This is a narrow lot' }; // narrow lots take the narrow town house, or a joined build
-  const ok = aw >= 12 && ad >= 11 && (e.u1 - e.u0) >= P.minW, w = Math.min(aw, P.maxW), d = Math.min(ad, P.maxD);
-  return { ok, w, d, uc: (e.u0 + e.u1) / 2, vc: e.v1 - 5 - d / 2, why: ok ? '' : (e.u1 - e.u0) < P.minW ? 'Lot is too narrow' : 'Lot is too small' };
+  const fw = e.u1 - e.u0, narrow = gLotNarrow(i), sd = Math.max(5, Math.min(ad, P.maxD || 99)); // every residential lot can take at least one home: shallow lots get a shallower one
+  if (P.narrowOnly) { const ok = narrow, w = Math.max(4, Math.min(fw - 3, P.maxW)), d = sd; return { ok, w, d, uc: (e.u0 + e.u1) / 2, vc: e.v1 - 5 - d / 2, why: ok ? '' : 'Only for narrow lots' }; }
+  if (narrow) return { ok: false, why: 'This is a narrow lot' }; // narrow lots take the narrow town house, or a joined build
+  const ok = aw >= 12 && ad >= 11 && fw >= P.minW, w = Math.min(aw, P.maxW), d = Math.min(ad, P.maxD);
+  if (!ok && kind === 'home') { const w2 = Math.max(4, Math.min(aw, P.maxW, fw - 2)); return { ok: true, small: true, w: w2, d: sd, uc: (e.u0 + e.u1) / 2, vc: e.v1 - 5 - sd / 2, why: '' }; } // a small cottage fits any lot
+  return { ok, w, d, uc: (e.u0 + e.u1) / 2, vc: e.v1 - 5 - d / 2, why: ok ? '' : fw < P.minW ? 'Lot is too narrow' : 'Lot is too small' };
 }
 function gDevQuote(i, kind) { const P = DEVP[kind], m = HM[i], V0 = m.base0 * S.idx[m.zone]; return { V0, cost: Math.round(V0 * P.cost / 1000) * 1000, fin: Math.round(V0 * P.mult / 1000) * 1000, demo: m.vac ? 0 : Math.round(V0 * 0.02 / 500) * 500, land: V0 * LANDK }; }
 /* restores the original house, or rebuilds the finished one, and updates what the renderer shows */
@@ -9916,7 +9918,7 @@ function gDevDialog(i) {
     const rent = P.com ? q.fin * clamp(S.cap || 0.05, CAPMIN, CAPMAX) / 12 : gValue(i) > 0 ? q.fin * (m.yld0 || m.yld || ZYIELD[m.zone]) * P.ym / 12 : 0;
     const rows = [['Build cost', gFull(q.cost) + ' (about ' + gFull(q.cost / P.months) + ' a month)'], ['Build time', P.months + ' months'], ['Value when finished', gFull(q.fin)], ['Rent when let', 'about ' + gFull(rent) + ' a month'], ['Paper profit vs today', gFull(q.fin - cur - q.cost - q.demo)]];
     const go = gEl('button', { class: 'pri', text: 'Start build', disabled: !dm.ok, onclick: () => { const run = () => { if (gStartBuild(i, kind)) { gCloseModal(); gRefreshCard(); gHud(); requestDraw(); } }; if (m.vac) run(); else { gCloseModal(); gLoanGate([i], q.land, 'pulled down', q.demo + q.cost / P.months, run); } } });
-    box.appendChild(gEl('div', { class: 'gm-sum' }, gEl('b', { text: P.name }), gEl('div', { class: 'gm-sub', text: P.blurb }), gEl('table', null, rows.map(r => gEl('tr', null, gEl('td', { text: r[0] }), gEl('td', { class: 'num', text: r[1] })))), dm.ok ? go : gEl('div', { class: 'gm-msg', text: dm.why + ' for a ' + P.name.toLowerCase() + (P.minW >= 34 || P.joined ? '. Join neighbouring bare lots to make room.' : '') })));
+    box.appendChild(gEl('div', { class: 'gm-sum' }, gEl('b', { text: P.name }), gEl('div', { class: 'gm-sub', text: P.blurb + (dm.small ? ' This lot is small, so it is built as a smaller cottage to fit.' : '') }), gEl('table', null, rows.map(r => gEl('tr', null, gEl('td', { text: r[0] }), gEl('td', { class: 'num', text: r[1] })))), dm.ok ? go : gEl('div', { class: 'gm-msg', text: dm.why + ' for a ' + P.name.toLowerCase() + (P.minW >= 34 || P.joined ? '. Join neighbouring bare lots to make room.' : '') })));
   }
   gOpenModal(box);
 }
